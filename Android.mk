@@ -16,7 +16,7 @@ include $(CLEAR_VARS)
 # This makefile is only for DLKM
 ifneq ($(findstring vendor,$(LOCAL_PATH)),)
 
-DLKM_DIR   := device/qcom/common/dlkm
+DLKM_DIR   := $(BOARD_COMMON_DIR)/dlkm
 
 KBUILD_OPTIONS += BOARD_PLATFORM=$(TARGET_BOARD_PLATFORM)
 KBUILD_OPTIONS += $(KGSL_SELECT)
