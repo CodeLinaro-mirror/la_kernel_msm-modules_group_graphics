@@ -314,13 +314,6 @@ static const unsigned int a6xx_pre_crashdumper_registers[] = {
 };
 
 static const unsigned int a6xx_gmu_wrapper_registers[] = {
-	/* GMU CX */
-	0x1f840, 0x1f840, 0x1f844, 0x1f845, 0x1f887, 0x1f889, 0x1f8d0, 0x1f8d0,
-	/* GMU AO*/
-	0x23b0c, 0x23b0e, 0x23b15, 0x23b15,
-};
-
-static const unsigned int a6xx_holi_gmu_wrapper_registers[] = {
 	/* GMU SPTPRAC */
 	0x1a880, 0x1a881,
 	/* GMU CX */
@@ -1755,11 +1748,7 @@ void a6xx_snapshot(struct adreno_device *adreno_dev,
 			snapshot, a6xx_snapshot_isense_registers, &r);
 	}
 
-	if (adreno_is_a619_holi(adreno_dev)) {
-		adreno_snapshot_registers(device, snapshot,
-				a6xx_holi_gmu_wrapper_registers,
-				ARRAY_SIZE(a6xx_holi_gmu_wrapper_registers) / 2);
-	} else if (!gmu_core_isenabled(device)) {
+	if (!gmu_core_isenabled(device)) {
 		adreno_snapshot_registers(device, snapshot,
 				a6xx_gmu_wrapper_registers,
 				ARRAY_SIZE(a6xx_gmu_wrapper_registers) / 2);
