@@ -4,7 +4,8 @@ endif
 
 KBUILD_OPTIONS+=KGSL_PATH=$(KGSL_MODULE_ROOT)
 
-all: modules
+all:
+	$(MAKE) -C $(KERNEL_SRC) M=$(M) modules $(KBUILD_OPTIONS)
 
 modules_install:
 	$(MAKE) INSTALL_MOD_STRIP=1 -C $(KERNEL_SRC) M=$(M) modules_install
