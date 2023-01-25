@@ -85,6 +85,28 @@ struct adreno_rb_shadow {
 	u32 contextidr;
 };
 
+/**
+ * struct gpu_work_period - App specific GPU work period stats
+ */
+struct gpu_work_period {
+	struct kref refcount;
+	struct list_head list;
+	/** @uid: application unique identifier */
+	uid_t uid;
+	/** @active: Total amount of time the GPU spent running work */
+	u64 active;
+	/** @cmds: Total number of commands completed within work period */
+	u32 cmds;
+	/** @frames: Total number of frames completed within work period */
+	atomic_t frames;
+	/** @flags: Flags to accumulate GPU busy stats */
+	unsigned long flags;
+	/** @active_cmds: The number of active cmds from application */
+	atomic_t active_cmds;
+	/** @defer_ws: Work struct to clear gpu work period */
+	struct work_struct defer_ws;
+};
+
 #define SCRATCH_RB_OFFSET(id, _field) ((id * sizeof(struct adreno_rb_shadow)) + \
 	offsetof(struct adreno_rb_shadow, _field))
 #define SCRATCH_RB_GPU_ADDR(dev, id, _field) \
@@ -140,6 +162,10 @@ struct kgsl_driver {
 	struct kobject *prockobj;
 	struct kgsl_device *devp[1];
 	struct list_head process_list;
+	/** @wp_list: List of work period allocated per uid */
+	struct list_head wp_list;
+	/** @wp_list_lock: Lock for accessing the work period list */
+	spinlock_t wp_list_lock;
 	struct list_head pagetable_list;
 	spinlock_t ptlock;
 	struct mutex process_mutex;
@@ -280,10 +306,10 @@ struct kgsl_global_memdesc {
 #define KGSL_MEM_ENTRY_ION (KGSL_USER_MEM_TYPE_ION + 1)
 #define KGSL_MEM_ENTRY_MAX (KGSL_USER_MEM_TYPE_MAX + 1)
 
-/* For process specific GPU work period stats */
-#define KGSL_PROCESS_STATS_GPU_BUSY	0
-/* GPU work period time in msec to emulate process work stats */
-#define KGSL_PROC_GPU_WORK_PERIOD_MS	950
+/* For application specific GPU work period stats */
+#define KGSL_WORK_PERIOD	0
+/* GPU work period time in msec to emulate application work stats */
+#define KGSL_WORK_PERIOD_MS	900
 
 /* symbolic table for trace and debugfs */
 /*
@@ -300,7 +326,7 @@ struct kgsl_global_memdesc {
  *  are still references to it.
  * @dev_priv: back pointer to the device file that created this entry.
  * @metadata: String containing user specified metadata for the entry
- * @work: Work struct used to schedule a kgsl_mem_entry_put in atomic contexts
+ * @work: Work struct used to schedule kgsl_mem_entry_destroy()
  */
 struct kgsl_mem_entry {
 	struct kref refcount;
@@ -334,7 +360,7 @@ typedef void (*kgsl_event_func)(struct kgsl_device *, struct kgsl_event_group *,
  * @priv: Private data passed to the callback function
  * @node: List node for the kgsl_event_group list
  * @created: Jiffies when the event was created
- * @work: Work struct for dispatching the callback
+ * @work: kthread_work struct for dispatching the callback
  * @result: KGSL event result type to pass to the callback
  * group: The event group this event belongs to
  */
@@ -346,7 +372,7 @@ struct kgsl_event {
 	void *priv;
 	struct list_head node;
 	unsigned int created;
-	struct work_struct work;
+	struct kthread_work work;
 	int result;
 	struct kgsl_event_group *group;
 };
@@ -497,6 +523,7 @@ long kgsl_ioctl_recurring_command(struct kgsl_device_private *dev_priv,
 				unsigned int cmd, void *data);
 
 void kgsl_mem_entry_destroy(struct kref *kref);
+void kgsl_mem_entry_destroy_deferred(struct kref *kref);
 
 void kgsl_get_egl_counts(struct kgsl_mem_entry *entry,
 			int *egl_surface_count, int *egl_image_count);
@@ -616,6 +643,20 @@ kgsl_mem_entry_put(struct kgsl_mem_entry *entry)
 }
 
 /*
+ * kgsl_mem_entry_put_deferred() - Puts refcount and triggers deferred
+ * mem_entry destroy when refcount is the last refcount.
+ * @entry: memory entry to be put.
+ *
+ * Use this to put a memory entry when we don't want to block
+ * the caller while destroying memory entry.
+ */
+static inline void kgsl_mem_entry_put_deferred(struct kgsl_mem_entry *entry)
+{
+	if (entry)
+		kref_put(&entry->refcount, kgsl_mem_entry_destroy_deferred);
+}
+
+/*
  * kgsl_addr_range_overlap() - Checks if 2 ranges overlap
  * @gpuaddr1: Start of first address range
  * @size1: Size of first address range
@@ -635,11 +676,11 @@ static inline bool kgsl_addr_range_overlap(uint64_t gpuaddr1,
 }
 
 /**
- * kgsl_proc_work_period_update() - To update process work period stats
+ * kgsl_work_period_update() - To update application work period stats
  * @device: Pointer to the KGSL device
- * @private: Pointer to the kgsl process private
+ * @period: GPU work period stats
  * @active: Command active time
  */
-void kgsl_proc_work_period_update(struct kgsl_device *device,
-			struct kgsl_process_private *private, u64 active);
+void kgsl_work_period_update(struct kgsl_device *device,
+			struct gpu_work_period *period, u64 active);
 #endif /* __KGSL_H */

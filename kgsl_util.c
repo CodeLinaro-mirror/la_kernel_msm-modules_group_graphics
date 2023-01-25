@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (c) 2020-2021, The Linux Foundation. All rights reserved.
- * Copyright (c) 2022 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2022-2023 Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
 
@@ -17,6 +17,7 @@
 #include <linux/slab.h>
 #include <linux/soc/qcom/mdt_loader.h>
 #include <linux/string.h>
+#include <linux/version.h>
 #include <soc/qcom/minidump.h>
 
 #include "adreno.h"
@@ -80,6 +81,23 @@ int kgsl_clk_set_rate(struct clk_bulk_data *clks, int num_clks,
 
 	return clk_set_rate(clk, rate);
 }
+
+#if (KERNEL_VERSION(6, 1, 0) <= LINUX_VERSION_CODE)
+int kgsl_scm_gpu_init_regs(struct device *dev, u32 gpu_req)
+{
+	int ret;
+
+	if (!gpu_req)
+		return -EOPNOTSUPP;
+
+	ret = qcom_scm_kgsl_init_regs(gpu_req);
+	if (ret)
+		dev_err(dev, "Scm call for requests:0x%x failed with ret:: %d\n",
+									gpu_req, ret);
+
+	return ret;
+}
+#endif
 
 /*
  * The PASID has stayed consistent across all targets thus far so we are
@@ -278,10 +296,13 @@ static int kgsl_add_driver_data_to_va_minidump(struct kgsl_device *device)
 	if (ret)
 		return ret;
 
-	ret = kgsl_add_va_to_minidump(device->dev, KGSL_SCRATCH_ENTRY,
-			device->scratch->hostptr, device->scratch->size);
-	if (ret)
-		return ret;
+	/* hwsched path may not have scratch entry */
+	if (device->scratch) {
+		ret = kgsl_add_va_to_minidump(device->dev, KGSL_SCRATCH_ENTRY,
+				device->scratch->hostptr, device->scratch->size);
+		if (ret)
+			return ret;
+	}
 
 	ret = kgsl_add_va_to_minidump(device->dev, KGSL_MEMSTORE_ENTRY,
 			device->memstore->hostptr, device->memstore->size);
