@@ -317,7 +317,7 @@ static const unsigned int a6xx_gmu_wrapper_registers[] = {
 	/* GMU CX */
 	0x1f840, 0x1f840, 0x1f844, 0x1f845, 0x1f887, 0x1f889, 0x1f8d0, 0x1f8d0,
 	/* GMU AO*/
-	0x23b0c, 0x23b0e, 0x23b15, 0x23b15,
+	0x23b0C, 0x23b0E, 0x23b15, 0x23b15,
 };
 
 static const unsigned int a6xx_holi_gmu_wrapper_registers[] = {
@@ -1755,14 +1755,15 @@ void a6xx_snapshot(struct adreno_device *adreno_dev,
 			snapshot, a6xx_snapshot_isense_registers, &r);
 	}
 
-	if (adreno_is_a619_holi(adreno_dev)) {
-		adreno_snapshot_registers(device, snapshot,
-				a6xx_holi_gmu_wrapper_registers,
-				ARRAY_SIZE(a6xx_holi_gmu_wrapper_registers) / 2);
-	} else if (!gmu_core_isenabled(device)) {
-		adreno_snapshot_registers(device, snapshot,
-				a6xx_gmu_wrapper_registers,
-				ARRAY_SIZE(a6xx_gmu_wrapper_registers) / 2);
+	if (!gmu_core_isenabled(device)) {
+		if (adreno_is_a619_holi(adreno_dev))
+			adreno_snapshot_registers(device, snapshot,
+					a6xx_holi_gmu_wrapper_registers,
+					ARRAY_SIZE(a6xx_holi_gmu_wrapper_registers) / 2);
+		else
+			adreno_snapshot_registers(device, snapshot,
+					a6xx_gmu_wrapper_registers,
+					ARRAY_SIZE(a6xx_gmu_wrapper_registers) / 2);
 	}
 
 	sptprac_on = a6xx_gmu_sptprac_is_on(adreno_dev);
@@ -2249,9 +2250,11 @@ void a6xx_crashdump_init(struct adreno_device *adreno_dev)
 	/* Program the capturescript for the MVC regsiters */
 	ptr += _a6xx_crashdump_init_mvc(adreno_dev, ptr, &offset);
 
-	ptr += _a6xx_crashdump_init_ctx_dbgahb(ptr, &offset);
+	if (!adreno_is_a663(adreno_dev)) {
+		ptr += _a6xx_crashdump_init_ctx_dbgahb(ptr, &offset);
 
-	ptr += _a6xx_crashdump_init_non_ctx_dbgahb(ptr, &offset);
+		ptr += _a6xx_crashdump_init_non_ctx_dbgahb(ptr, &offset);
+	}
 
 	/* Save CD register end pointer to check CD status completion */
 	a6xx_cd_reg_end = a6xx_crashdump_registers->hostptr + offset;

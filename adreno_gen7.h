@@ -34,6 +34,7 @@ struct gen7_gpudev {
 
 extern const struct gen7_gpudev adreno_gen7_gmu_gpudev;
 extern const struct gen7_gpudev adreno_gen7_hwsched_gpudev;
+extern const struct gen7_gpudev adreno_gen7_9_0_hwsched_gpudev;
 
 /**
  * struct gen7_device - Container for the gen7_device
@@ -173,7 +174,7 @@ struct gen7_cp_smmu_info {
 
 #define GEN7_CP_CTXRECORD_MAGIC_REF		0xae399d6eUL
 /* Size of each CP preemption record */
-#define GEN7_CP_CTXRECORD_SIZE_IN_BYTES		(2860 * 1024)
+#define GEN7_CP_CTXRECORD_SIZE_IN_BYTES		(4192 * 1024)
 /* Size of the user context record block (in bytes) */
 #define GEN7_CP_CTXRECORD_USER_RESTORE_SIZE	(192 * 1024)
 /* Size of the performance counter save/restore block (in bytes) */
@@ -199,7 +200,8 @@ struct gen7_cp_smmu_info {
 	 (1 << GEN7_INT_HANGDETECTINTERRUPT) |		\
 	 (1 << GEN7_INT_OUTOFBOUNDACCESS) |		\
 	 (1 << GEN7_INT_UCHETRAPINTERRUPT) |		\
-	 (1 << GEN7_INT_TSBWRITEERROR))
+	 (1 << GEN7_INT_TSBWRITEERROR) |		\
+	 (1 << GEN7_INT_SWFUSEVIOLATION))
 
 #define GEN7_HWSCHED_INT_MASK \
 	((1 << GEN7_INT_AHBERROR) |			\
@@ -274,14 +276,6 @@ void gen7_snapshot_external_core_regs(struct kgsl_device *device,
 		struct kgsl_snapshot *snapshot);
 
 /**
- * gen7_read_alwayson - Read the current always on clock value
- * @adreno_dev: An Adreno GPU handle
- *
- * Return: The current value of the GMU always on counter
- */
-u64 gen7_read_alwayson(struct adreno_device *adreno_dev);
-
-/**
  * gen7_start - Program gen7 registers
  * @adreno_dev: An Adreno GPU handle
  *
@@ -303,6 +297,14 @@ int gen7_start(struct adreno_device *adreno_dev);
  * Return: Zero on success and negative error on failure
  */
 int gen7_init(struct adreno_device *adreno_dev);
+
+/**
+ * gen7_get_gpu_feature_info - Get hardware supported feature info
+ * @adreno_dev: Pointer to the adreno device
+ *
+ * Get HW supported feature info and update sofware feature configuration
+ */
+void gen7_get_gpu_feature_info(struct adreno_device *adreno_dev);
 
 /**
  * gen7_rb_start - Gen7 specific ringbuffer setup
@@ -477,6 +479,17 @@ void gen7_rdpm_mx_freq_update(struct gen7_gmu_device *gmu, u32 freq);
  * This function communicates GPU cx frequency(in Mhz) changes to rdpm.
  */
 void gen7_rdpm_cx_freq_update(struct gen7_gmu_device *gmu, u32 freq);
+
+/**
+ * gen7_scm_gpu_init_cx_regs - Program gpu regs for feature support
+ * @adreno_dev: Handle to the adreno device
+ *
+ * Program gpu regs for feature support. Scm call for the same
+ * is added from kernel version 6.0 onwards.
+ *
+ * Return: 0 on success or negative on failure
+ */
+int gen7_scm_gpu_init_cx_regs(struct adreno_device *adreno_dev);
 
 #ifdef CONFIG_QCOM_KGSL_CORESIGHT
 void gen7_coresight_init(struct adreno_device *device);
