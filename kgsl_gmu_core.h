@@ -221,6 +221,10 @@ enum {
 	GMU_PRIV_PM_SUSPEND,
 	GMU_PRIV_PDC_RSC_LOADED,
 	GMU_PRIV_CX_GDSC_WAIT,
+	/* Indicates if GMU INIT HFI messages are recorded successfully */
+	GMU_PRIV_WARMBOOT_GMU_INIT_DONE,
+	/* Indicates if GPU BOOT HFI messages are recorded successfully */
+	GMU_PRIV_WARMBOOT_GPU_BOOT_DONE,
 };
 
 struct device_node;
@@ -233,13 +237,13 @@ struct gmu_dev_ops {
 	int (*ifpc_store)(struct kgsl_device *device, unsigned int val);
 	unsigned int (*ifpc_isenabled)(struct kgsl_device *device);
 	void (*cooperative_reset)(struct kgsl_device *device);
-	void (*halt_execution)(struct kgsl_device *device);
 	int (*wait_for_active_transition)(struct kgsl_device *device);
 	bool (*scales_bandwidth)(struct kgsl_device *device);
 	int (*acd_set)(struct kgsl_device *device, bool val);
 	int (*bcl_sid_set)(struct kgsl_device *device, u32 sid_id, u64 sid_val);
 	u64 (*bcl_sid_get)(struct kgsl_device *device, u32 sid_id);
 	void (*force_first_boot)(struct kgsl_device *device);
+	void (*send_nmi)(struct kgsl_device *device, bool force);
 };
 
 /**
