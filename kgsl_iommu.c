@@ -32,6 +32,7 @@
 #define KGSL_IOMMU_IDR1_OFFSET 0x24
 #define IDR1_NUMPAGENDXB GENMASK(30, 28)
 #define IDR1_PAGESIZE BIT(31)
+#define CHECK_IOMMU_FRAGMENT(space, mapped) ((space) >> 3 > mapped)
 
 static const struct kgsl_mmu_pt_ops secure_pt_ops;
 static const struct kgsl_mmu_pt_ops default_pt_ops;
@@ -1858,6 +1859,7 @@ static u64 _get_unmapped_area_hint(struct kgsl_pagetable *pagetable,
 		u64 bottom, u64 top, u64 size, u64 align)
 {
 	u64 hint;
+	u64 mapped;
 
 	/*
 	 * VA fragmentation can be a problem on global and secure pagetables
@@ -1866,6 +1868,11 @@ static u64 _get_unmapped_area_hint(struct kgsl_pagetable *pagetable,
 	 */
 	if (!pagetable->va_hint || !upper_32_bits(top))
 		return (u64) -EINVAL;
+
+	mapped = (u64)atomic_long_read(&pagetable->stats.mapped);
+
+	if (CHECK_IOMMU_FRAGMENT(pagetable->va_hint - bottom, mapped))
+		return (u64)-EINVAL;
 
 	/* Satisfy requested alignment */
 	hint = ALIGN(pagetable->va_hint, align);
@@ -1937,8 +1944,11 @@ static uint64_t _get_unmapped_area(struct kgsl_pagetable *pagetable,
 		node = rb_next(node);
 	}
 
-	if (start + size <= top)
+	if (start + size <= top) {
+		if (pagetable->va_hint && start + size > pagetable->va_hint)
+			pagetable->va_hint = start + size;
 		return start;
+	}
 
 	return (uint64_t) -ENOMEM;
 }
