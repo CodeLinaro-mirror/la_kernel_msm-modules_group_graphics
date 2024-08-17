@@ -1793,12 +1793,11 @@ static int drain_guilty_context_hw_fences(struct adreno_device *adreno_dev)
 	struct kgsl_device *device = KGSL_DEVICE(adreno_dev);
 	struct kgsl_context *context = NULL;
 	struct adreno_context *guilty = NULL;
-	int id, ret = 0;
+	int id;
 
 	read_lock(&device->context_lock);
 	idr_for_each_entry(&device->context_idr, context, id) {
-		if (test_bit(KGSL_CONTEXT_PRIV_INVALID, &context->priv) &&
-			_kgsl_context_get(context)) {
+		if (test_bit(KGSL_CONTEXT_PRIV_INVALID, &context->priv)) {
 			guilty = ADRENO_CONTEXT(context);
 			break;
 		}
@@ -1808,16 +1807,7 @@ static int drain_guilty_context_hw_fences(struct adreno_device *adreno_dev)
 	if (!guilty)
 		return 0;
 
-	/*
-	 * We don't need drawctxt spinlock to signal these fences since the only other place
-	 * which can access these fences is the context detach path and device mutex
-	 * ensures mutual exclusion between recovery thread and detach thread.
-	 */
-	ret = gen7_hwsched_drain_context_hw_fences(adreno_dev, guilty);
-
-	kgsl_context_put(&guilty->base);
-
-	return ret;
+	return gen7_hwsched_drain_context_hw_fences(adreno_dev, guilty);
 }
 
 static int handle_hw_fences_after_reset(struct adreno_device *adreno_dev)
