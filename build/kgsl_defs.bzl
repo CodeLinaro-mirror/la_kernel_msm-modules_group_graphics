@@ -142,6 +142,7 @@ def define_target_variant_module(target, variant):
         kernel_build = kernel_build,
         visibility = [
             "//private/devices/google:__subpackages__",
+            "//private/google-modules/soc/msm:__pkg__",
         ],
     )
 
